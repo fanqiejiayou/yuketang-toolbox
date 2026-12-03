@@ -865,6 +865,9 @@ class Toolbox(tk.Tk):
         if not auto.exists():
             messagebox.showerror("找不到项目", "找不到：" + str(auto))
             return
+        if self.video_engine.is_running():
+            messagebox.showinfo("已有刷课任务", "当前控制台已经有一个刷课进程在运行，请先停止或等它结束。")
+            return
         existing = self.find_auto_pids()
         if existing:
             messagebox.showinfo(
