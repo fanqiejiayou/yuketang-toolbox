@@ -1,8 +1,14 @@
 # 雨课堂网课工具箱（开源版）
 
-雨课堂主站自动化控制台：视频、课件、作业、讨论、账号 Profile，以及 OCS / 鸿鹄易学的启动与 Cookie 联动。
+雨课堂主站自动化控制台：视频、课件、图文、作业、讨论、账号 Profile，以及 OCS / 鸿鹄易学的启动与 Cookie 联动。
 
 经测试确认昆明理工大学津桥学院可用，其他学校未测试。
+
+## 重要限制
+
+- **字体解密默认未配置**：本仓库只带空壳 `decrypt_problem.py` 和空映射；没有合法授权实现时，作业题目可能是乱码，AI 作业不能保证稳定工作。
+- 学校/平台可能禁止自动刷课、代交作业；请勿用于计分作业、考试或需要本人独立完成的场景。
+- AI Key、Cookie 和账号 Profile 等同敏感凭证，不要提交到仓库或发给他人。
 
 ## 界面预览
 
@@ -111,7 +117,20 @@ python app/工具箱.pyw
 
 ## AI 配置
 
-`setup_upstream.py` 会从 `integrations/ai_config.example.json` 生成 `upstream/yuketang-auto/ai_config.json`。请编辑该文件，填写 `base_url`、`model`、`key`，可选 `student_name`。
+`setup_upstream.py` 会从 `integrations/ai_config.example.json` 生成 `upstream/yuketang-auto/ai_config.json`。建议把 API Key 放在环境变量 `AI_API_KEY`（或 `OPENAI_API_KEY`），不要写进仓库；`base_url`、`model` 必填，`student_name` 可选。
+
+## 外部 AI 数据
+
+AI 作业/讨论会把题目文本发送到你配置的 `base_url`。请只使用可信服务；不要使用来源不明的第三方中转。
+
+## Cookie 安全
+
+`third_party_bridge.py` 导出的 Cookie 使用 Windows DPAPI 加密为 `third_party_cookies/*.dpapi`；Cookie 等同于账号密码，使用后请自行清理，不要发给他人。
+
+## CI
+
+- Ubuntu：编译、冒烟导入、pytest；
+- Windows：额外验证 Edge 存在、Tkinter 可用和 GUI 编译。
 
 ## 冒烟测试
 

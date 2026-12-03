@@ -74,6 +74,20 @@ def dpapi_unprotect(data):
         ctypes.windll.kernel32.LocalFree(blob_out.pbData)
 
 
+def dpapi_protect(data):
+    buf = ctypes.create_string_buffer(data)
+    blob_in = DATA_BLOB(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char)))
+    blob_out = DATA_BLOB()
+    if not ctypes.windll.crypt32.CryptProtectData(
+        ctypes.byref(blob_in), "yuketang-toolbox-cookies", None, None, None, 0, ctypes.byref(blob_out)
+    ):
+        raise OSError("CryptProtectData failed")
+    try:
+        return ctypes.string_at(blob_out.pbData, blob_out.cbData)
+    finally:
+        ctypes.windll.kernel32.LocalFree(blob_out.pbData)
+
+
 def get_master_key(data_dir):
     local_state = data_dir / "Local State"
     if not local_state.exists():
@@ -248,9 +262,12 @@ def _export_cookies(app_key):
     if not found:
         raise FileNotFoundError(f"找不到 {app['name']} 的 Cookie 数据库")
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    out = OUT_DIR / f"{app_key}_cookies.json"
-    out.write_text(json.dumps(cookies, ensure_ascii=False, indent=2), encoding="utf-8")
-    log(f"导出 {len(cookies)} 条 Cookie，失败 {failed} 条 -> {out}")
+    plain = OUT_DIR / f"{app_key}_cookies.json"
+    if plain.exists():
+        plain.write_text("{}", encoding="utf-8")
+    out = OUT_DIR / f"{app_key}_cookies.dpapi"
+    out.write_bytes(dpapi_protect(json.dumps(cookies, ensure_ascii=False).encode("utf-8")))
+    log(f"导出 {len(cookies)} 条 Cookie（DPAPI 加密），失败 {failed} 条 -> {out}")
     return cookies
 
 
@@ -298,6 +315,7 @@ def import_to_app(app_key, cookies):
 
 def _import_to_app(app_key, cookies):
     """把工作台 Cookie 写进 OCS/鸿鹄的所有 Electron Cookies 数据库（需先退出应用）。"""
+    log("注意：直接写入第三方 Cookie 数据库是实验功能；若失败请用备份恢复")
     app = APPS[app_key]
     keep = [c for c in cookies if "yuketang" in c.get("domain", "").lower()]
     if not keep:
@@ -361,7 +379,7 @@ def status(app_key):
     log(f"  数据：{app['data']} {'存在' if app['data'].exists() else '不存在'}")
     for db, key_dir in cookie_db_specs(app_key):
         log(f"  Cookie 库：{db} {'存在' if db.exists() else '不存在'}")
-    log(f"  导出文件：{OUT_DIR / (app_key + '_cookies.json')}")
+    log(f"  导出文件：{OUT_DIR / (app_key + '_cookies.dpapi')}（DPAPI 加密）")
 
 
 def main():

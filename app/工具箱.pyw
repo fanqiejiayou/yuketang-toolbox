@@ -273,6 +273,12 @@ class Toolbox(tk.Tk):
         ttk.Button(ai_row, text="AI 作答并提交", style="Danger.TButton", command=self.confirm_ai_submit).pack(side="left", padx=8)
         ttk.Button(ai_row, text="刷新配置", style="Ghost.TButton", command=lambda: self.homework_ai_label.configure(text="当前 AI：" + self.ai_model_summary())).pack(side="left")
 
+        self.decrypt_var = tk.StringVar(value=self.decrypt_status())
+        ttk.Label(
+            tab, textvariable=self.decrypt_var, foreground="#C62828",
+            font=("Microsoft YaHei UI", 9, "bold"),
+        ).pack(anchor="w", pady=(0, 6))
+
         single_box = ttk.LabelFrame(tab, text="单步学习任务（不提交）", padding=10, style="Section.TLabelframe")
         single_box.pack(fill="x", pady=(0, 8))
         ttk.Label(single_box, text="从当前账号单独执行视频、课件或图文任务；日志在“全流程”页。", style="Sub.TLabel").pack(anchor="w")
@@ -297,6 +303,12 @@ class Toolbox(tk.Tk):
             return f"{data.get('base_url', '')} / {data.get('model', '')}"
         except Exception:
             return "未配置"
+
+    def decrypt_status(self):
+        mapping = Path(self.cfg["yuketang_dir"]) / "mapping_file.json"
+        if not mapping.exists() or mapping.stat().st_size < 100:
+            return "字体解密：未配置（作业题目可能乱码；有授权实现可覆盖 decrypt_problem.py，见 docs/decrypt-extension.md）"
+        return "字体解密：已配置（如题目仍乱码请检查实现）"
 
     def confirm_submit_homework(self):
         if messagebox.askyesno(

@@ -8,6 +8,7 @@
 """
 import argparse
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -56,7 +57,7 @@ def ask_ai(config, topic):
         try:
             r = requests.post(
                 config["base_url"].rstrip("/") + "/chat/completions",
-                headers={"Authorization": "Bearer " + config["key"], "Content-Type": "application/json"},
+                headers={"Authorization": "Bearer " + (os.environ.get("AI_API_KEY") or os.environ.get("OPENAI_API_KEY") or config.get("key", "")), "Content-Type": "application/json"},
                 json=payload,
                 timeout=180,
             )

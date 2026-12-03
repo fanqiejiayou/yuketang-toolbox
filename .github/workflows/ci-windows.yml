@@ -1,0 +1,26 @@
+name: CI (Windows)
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      - name: Compile
+        run: |
+          python -m compileall -q app integrations tests setup_upstream.py
+          python -m py_compile app/工具箱.pyw
+      - name: Smoke imports
+        run: python tests/smoke_imports.py
+      - name: Pytest
+        run: pytest -q

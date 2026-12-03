@@ -10,6 +10,7 @@
 """
 import argparse
 import html
+import os
 import json
 import re
 import time
@@ -78,7 +79,7 @@ def ask_ai(config, question, course_name):
             response = requests.post(
                 config["base_url"].rstrip("/") + "/chat/completions",
                 headers={
-                    "Authorization": "Bearer " + config["key"],
+                    "Authorization": "Bearer " + (os.environ.get("AI_API_KEY") or os.environ.get("OPENAI_API_KEY") or config.get("key", "")),
                     "Content-Type": "application/json",
                 },
                 json=payload,

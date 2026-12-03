@@ -62,7 +62,8 @@ def has_uploaded_attachment(page):
                 return True
         except Exception:
             pass
-    return ".png" in page.inner_text("body")
+    # 不再用页面文本里的 .png 兜底；无法确认时宁可跳过，避免误提交。
+    return False
 
 
 def open_exercise(page, classroom_id, exercise_id):
