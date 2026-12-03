@@ -286,8 +286,7 @@ class Toolbox(tk.Tk):
         single_row.pack(fill="x", pady=(8, 0))
         ttk.Button(single_row, text="仅视频", style="Ghost.TButton", command=lambda: self.run_flow(["--stage", "video"])).pack(side="left")
         ttk.Button(single_row, text="仅课件", style="Accent.TButton", command=lambda: self.run_flow(["--stage", "courseware"])).pack(side="left", padx=8)
-        ttk.Button(single_row, text="仅课件（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "courseware", "--submit"])).pack(side="left")
-        ttk.Button(single_row, text="仅图文", style="Accent.TButton", command=lambda: self.run_flow(["--stage", "tuwen"])).pack(side="left", padx=8)
+        ttk.Button(single_row, text="仅图文", style="Accent.TButton", command=lambda: self.run_flow(["--stage", "tuwen"])).pack(side="left")
 
         ttk.Label(tab, text="执行日志", style="Sub.TLabel").pack(anchor="w", pady=(4, 2))
         self.hw_log = scrolledtext.ScrolledText(
@@ -387,13 +386,16 @@ class Toolbox(tk.Tk):
         )
         self.flow_status_label.pack(side="left")
 
-        row = ttk.Frame(tab, padding=(0, 10))
+        row = ttk.Frame(tab, padding=(0, 10, 0, 0))
         row.pack(fill="x")
         ttk.Button(row, text="一键全流程（含提交）", style="Danger.TButton", command=lambda: self.run_flow(["--submit"])).pack(side="left")
-        ttk.Button(row, text="仅截图作业（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "screenshot", "--submit"])).pack(side="left", padx=8)
-        ttk.Button(row, text="仅 AI 作业（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "ai", "--submit"])).pack(side="left")
-        ttk.Button(row, text="仅讨论（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "discussion", "--submit"])).pack(side="left", padx=8)
-        ttk.Button(row, text="停止", style="Danger.TButton", command=self.stop_flow).pack(side="left")
+        ttk.Button(row, text="仅课件（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "courseware", "--submit"])).pack(side="left", padx=8)
+        ttk.Button(row, text="仅截图作业（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "screenshot", "--submit"])).pack(side="left")
+        ttk.Button(row, text="仅 AI 作业（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "ai", "--submit"])).pack(side="left", padx=8)
+        row2 = ttk.Frame(tab)
+        row2.pack(fill="x", pady=(0, 10))
+        ttk.Button(row2, text="仅讨论（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "discussion", "--submit"])).pack(side="left")
+        ttk.Button(row2, text="停止", style="Danger.TButton", command=self.stop_flow).pack(side="left", padx=8)
 
         ttk.Label(tab, text="全流程日志", style="Sub.TLabel").pack(anchor="w", pady=(4, 2))
         self.flow_log = scrolledtext.ScrolledText(
