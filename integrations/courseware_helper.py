@@ -13,6 +13,7 @@ from playwright.sync_api import sync_playwright
 
 from account_paths import EDGE_ARGS, account_dir, cleanup_profile_edge, profile_disc
 from course_config import get_course_name
+from yt_selectors import COURSE_CARD, UNFINISHED_TEXT, UNFINISHED_ITEM, PAGE_THUMB, SWIPER, SHORT_ANSWER_LAYER, FILL_BLANK_LAYER, MULTIPLE_CHOICE_LAYER, MULTIPLE_CHOICE_MA_LAYER, QUIZ_SUBMIT, UEDITOR_IFRAME
 
 BASE_DIR = Path(__file__).resolve().parent
 ACCOUNT_DIR = account_dir()
@@ -33,9 +34,9 @@ def get_courseware_items(page):
     except Exception:
         page.get_by_text("我听的课", exact=True).first.click(timeout=5000)
     time.sleep(4)
-    page.locator("div.lesson-cardS").filter(has_text=COURSE_NAME).first.click(timeout=8000)
+    page.locator(COURSE_CARD).filter(has_text=COURSE_NAME).first.click(timeout=8000)
     time.sleep(4)
-    page.get_by_text("未完成", exact=True).first.click(timeout=5000)
+    page.get_by_text(UNFINISHED_TEXT, exact=True).first.click(timeout=5000)
     time.sleep(5)
     unfinished_url = page.url
     items = page.evaluate(
@@ -66,7 +67,7 @@ def fill_ppt_editor(page, text="已完成本节内容的学习，理解并掌握
     except Exception:
         pass
     try:
-        body = page.frame_locator("#ueditor_0").locator("body")
+        body = page.frame_locator(UEDITOR_IFRAME).locator("body")
         body.click(timeout=3000)
         page.keyboard.press("Control+A")
         page.keyboard.type(text, delay=20)
@@ -78,7 +79,7 @@ def fill_ppt_editor(page, text="已完成本节内容的学习，理解并掌握
 
 def answer_fill_blank(page):
     """处理当前页可见的填空题（最多两个空）。"""
-    layers = page.locator(".slide_layer.FillBlank")
+    layers = page.locator(FILL_BLANK_LAYER)
     for i in range(layers.count()):
         el = layers.nth(i)
         try:
@@ -86,7 +87,7 @@ def answer_fill_blank(page):
                 continue
             if el.evaluate("e => getComputedStyle(e).pointerEvents") == "none":
                 continue
-            btn = el.locator(".label.submit")
+            btn = el.locator(QUIZ_SUBMIT)
             if btn.count() == 0:
                 continue
             btn.first.click(timeout=4000)
@@ -112,7 +113,7 @@ def answer_fill_blank(page):
 
 def answer_short_question(page):
     """如果当前页有可作答的课件主观题，填入通用答案并提交。"""
-    layers = page.locator(".slide_layer.ShortAnswer")
+    layers = page.locator(SHORT_ANSWER_LAYER)
     for i in range(layers.count()):
         el = layers.nth(i)
         try:
@@ -122,7 +123,7 @@ def answer_short_question(page):
             pe = el.evaluate("e => getComputedStyle(e).pointerEvents")
             if pe == "none":
                 continue
-            btn = el.locator(".label.submit")
+            btn = el.locator(QUIZ_SUBMIT)
             if btn.count() == 0:
                 continue
             btn.first.click(timeout=4000)
@@ -171,7 +172,7 @@ def brush_one(page, context, item, unfinished_url, dwell=1.0, submit=False):
     log(f"打开课件 {name}")
     before = len(context.pages)
     try:
-        loc = page.locator("li.unfinished-study__item").filter(has_text=name).first
+        loc = page.locator(UNFINISHED_ITEM).filter(has_text=name).first
         loc.click(timeout=8000)
         page.wait_for_timeout(5000)
     except Exception as exc:
@@ -195,7 +196,7 @@ def brush_one(page, context, item, unfinished_url, dwell=1.0, submit=False):
     log(f"{name} 当前进度 {current}/{total}")
 
     # 先拿所有页码，再找 depth_detail 中缺的页
-    pages = target.locator(".page")
+    pages = target.locator(PAGE_THUMB)
     count = pages.count()
     if count:
         total = count
@@ -211,7 +212,7 @@ def brush_one(page, context, item, unfinished_url, dwell=1.0, submit=False):
                 # 每道题重新加载，避免上一题的 UEditor 已销毁
                 target.goto(target_url, wait_until="domcontentloaded", timeout=60000)
                 target.wait_for_timeout(6000)
-                pages = target.locator(".page")
+                pages = target.locator(PAGE_THUMB)
                 pages.nth(idx).click(timeout=4000)
                 target.wait_for_timeout(int(max(dwell, 1.0) * 1000))
                 if submit:

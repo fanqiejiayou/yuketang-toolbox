@@ -15,6 +15,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from homework_ai import get_homework_items
+from yt_selectors import SUBMIT_BUTTON, UEDITOR_IFRAME, ATTACHMENT_INPUT, ATTACHMENT_ITEMS
 from account_paths import EDGE_ARGS, account_dir, cleanup_profile_edge, profile_disc
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -50,12 +51,7 @@ def match_item(title):
 
 
 def has_uploaded_attachment(page):
-    selectors = (
-        ".homework-attachment-list__item",
-        ".el-upload-list__item",
-        ".attachment-list-item",
-        "[class*=attachment] .name",
-    )
+    selectors = ATTACHMENT_ITEMS
     for selector in selectors:
         try:
             if page.locator(selector).count():
@@ -144,13 +140,13 @@ def main():
                     print("  没有检测到已上传附件，跳过")
                     continue
                 try:
-                    current = page.frame_locator("#ueditor_0").locator("body").inner_text().strip()
+                    current = page.frame_locator(UEDITOR_IFRAME).locator("body").inner_text().strip()
                 except Exception:
                     current = ""
                 if not current:
                     fill_editor_text(page)
                 submit_btn = page.locator(
-                    ".student-problem-footer__action .rain-btn"
+                    SUBMIT_BUTTON
                 ).filter(has_text="提交").first
                 if not submit_btn.count():
                     print("  找不到提交按钮，跳过")
@@ -169,7 +165,7 @@ def main():
                 continue
             print(f"\n打开 {item['id']} {item['title']}，上传 {shot.name}")
             open_exercise(page, classroom_id, item["id"])
-            file_input = page.locator('input[type="file"]').first
+            file_input = page.locator(ATTACHMENT_INPUT).first
             if file_input.count() == 0:
                 print("  没有找到附件上传控件，跳过")
                 continue
@@ -182,7 +178,7 @@ def main():
                 print("  已设置附件：" + shot.name)
                 if args.submit:
                     submit_btn = page.locator(
-                        ".student-problem-footer__action .rain-btn"
+                        SUBMIT_BUTTON
                     ).filter(has_text="提交").first
                     if submit_btn.count() and "disabled" not in (submit_btn.get_attribute("class") or ""):
                         submit_btn.click(timeout=10000)

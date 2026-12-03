@@ -26,6 +26,8 @@ except Exception:
     Decrypt_problem = None
 from account_paths import EDGE_ARGS, account_dir, cleanup_profile_edge, homework_log, profile_disc
 from course_config import get_course_name
+from log_utils import rotate_log
+from yt_selectors import COURSE_CARD, UNFINISHED_TEXT, SUBJECT_ITEM, PROBLEM_BODY, ITEM_TYPE, SUBMIT_BUTTON, UEDITOR_IFRAME
 
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_FILE = BASE_DIR / "ai_config.json"
@@ -109,9 +111,9 @@ def get_homework_items(page):
     except Exception:
         page.get_by_text("我听的课", exact=True).first.click(timeout=5000)
     time.sleep(4)
-    page.locator("div.lesson-cardS").filter(has_text=COURSE_NAME).first.click(timeout=8000)
+    page.locator(COURSE_CARD).filter(has_text=COURSE_NAME).first.click(timeout=8000)
     time.sleep(4)
-    page.get_by_text("未完成", exact=True).first.click(timeout=5000)
+    page.get_by_text(UNFINISHED_TEXT, exact=True).first.click(timeout=5000)
     time.sleep(5)
     classroom_id = None
     match = re.search(r"classroom_id=(\d+)", page.url)
@@ -177,19 +179,19 @@ def process_one(page, classroom_id, item, config, submit=False):
     time.sleep(8)
     mapping = font_mapping(page)
     log(f"字体映射 {len(mapping)} 项")
-    subject_items = page.locator(".subject-item")
+    subject_items = page.locator(SUBJECT_ITEM)
     records = []
     editor_keys = page.evaluate("() => Object.keys((window.UE && window.UE.instants) || {})")
 
     for i in range(subject_items.count()):
         subject = subject_items.nth(i)
-        if subject.locator(".problem-body").count() == 0:
+        if subject.locator(PROBLEM_BODY).count() == 0:
             continue
-        raw = subject.locator(".problem-body").inner_text().strip()
+        raw = subject.locator(PROBLEM_BODY).inner_text().strip()
         question = decrypt_text(raw, mapping)
         type_text = ""
-        if subject.locator(".item-type").count():
-            type_text = subject.locator(".item-type").inner_text().strip().replace("\n", " ")
+        if subject.locator(ITEM_TYPE).count():
+            type_text = subject.locator(ITEM_TYPE).inner_text().strip().replace("\n", " ")
         log(f"[{i + 1}] 题目类型：{type_text}")
         log(f"[{i + 1}] 题目全文：{question[:500].replace(chr(10), ' ')}")
         answer = ask_ai(config, question, COURSE_NAME)
@@ -222,7 +224,7 @@ def process_one(page, classroom_id, item, config, submit=False):
 
     if submit and records:
         submit_btn = page.locator(
-            ".student-problem-footer__action .rain-btn"
+            SUBMIT_BUTTON
         ).filter(has_text="提交").first
         if submit_btn.count() == 0:
             log("找不到提交按钮")
@@ -232,7 +234,7 @@ def process_one(page, classroom_id, item, config, submit=False):
             time.sleep(10)
             body_text = page.inner_text("body")
             after_btn = page.locator(
-                ".student-problem-footer__action .rain-btn"
+                SUBMIT_BUTTON
             ).filter(has_text="提交").first
             after_text = after_btn.inner_text().strip() if after_btn.count() else ""
             success = (
@@ -270,6 +272,7 @@ def process_one(page, classroom_id, item, config, submit=False):
     return len(records)
 
 def main():
+    rotate_log(LOG_FILE)
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", default="", help="只处理指定作业 ID，逗号分隔")
     parser.add_argument("--submit", action="store_true", help="真正写入并提交（默认只生成答案）")

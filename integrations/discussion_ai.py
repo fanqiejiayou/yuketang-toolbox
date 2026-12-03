@@ -18,6 +18,8 @@ from playwright.sync_api import sync_playwright
 
 from account_paths import EDGE_ARGS, account_dir, cleanup_profile_edge, discussion_log, profile_disc
 from course_config import get_course_name
+from log_utils import rotate_log
+from yt_selectors import COURSE_CARD, UNFINISHED_TEXT
 
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_FILE = BASE_DIR / "ai_config.json"
@@ -82,9 +84,9 @@ def get_discussions(page):
     except Exception:
         page.get_by_text("我听的课", exact=True).first.click(timeout=5000)
     time.sleep(4)
-    page.locator("div.lesson-cardS").filter(has_text=COURSE_NAME).first.click(timeout=8000)
+    page.locator(COURSE_CARD).filter(has_text=COURSE_NAME).first.click(timeout=8000)
     time.sleep(4)
-    page.get_by_text("未完成", exact=True).first.click(timeout=5000)
+    page.get_by_text(UNFINISHED_TEXT, exact=True).first.click(timeout=5000)
     time.sleep(5)
     classroom_id = None
     m = re.search(r"classroom_id=(\d+)", page.url)
@@ -159,6 +161,7 @@ def process_one(page, classroom_id, item, config, submit=False):
 
 
 def main():
+    rotate_log(LOG_FILE)
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", default="")
     parser.add_argument("--submit", action="store_true")

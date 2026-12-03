@@ -21,7 +21,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import messagebox, scrolledtext, ttk
 
-from core import RainclassEngine, VideoEngine
+from core import ProcessRunner, RainclassEngine, VideoEngine
 
 try:
     import psutil
@@ -95,10 +95,10 @@ class Toolbox(tk.Tk):
         self.video_proc = None
         self.video_engine = VideoEngine(self.cfg["yuketang_dir"])
         self.rainclass_engine = RainclassEngine(self.cfg["rainclass_dir"])
-        self.hw_proc = None
-        self.flow_proc = None
-        self.tp_proc = None
-        self.account_proc = None
+        self.hw_runner = ProcessRunner(self._append_hw_log, self._on_hw_exit)
+        self.flow_runner = ProcessRunner(self._on_flow_line, self._on_flow_exit)
+        self.tp_runner = ProcessRunner(self._append_tp_log, self._on_tp_exit)
+        self.account_runner = ProcessRunner(self._append_account_log, self._on_account_exit)
         self.last_log_text = ""
         self._tick = 0
         self.title("网课工具箱 - 统一控制台")
@@ -331,7 +331,7 @@ class Toolbox(tk.Tk):
         self._run_homework_script("homework_ai.py", extra_args)
 
     def _run_homework_script(self, script_name, extra_args):
-        if self.hw_proc and self.hw_proc.poll() is None:
+        if self.hw_runner.is_running():
             messagebox.showinfo("正在运行", "上一个作业任务还在执行，请等它结束")
             return
         yt = Path(self.cfg["yuketang_dir"])
@@ -347,23 +347,9 @@ class Toolbox(tk.Tk):
         cmd = [self.python_exe(), "-X", "utf8", "-u", script_name] + extra_args
         self._append_hw_log("\n$ " + " ".join(cmd) + "\n")
         try:
-            self.hw_proc = subprocess.Popen(
-                cmd, cwd=str(yt), env=env,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, encoding="utf-8", errors="replace", bufsize=1,
-            )
+            self.hw_runner.start(cmd, str(yt), env)
         except Exception as exc:
             messagebox.showerror("启动失败", str(exc))
-            return
-        threading.Thread(target=self._pump_hw_output, args=(self.hw_proc,), daemon=True).start()
-
-    def _pump_hw_output(self, proc):
-        try:
-            for line in proc.stdout:
-                self._append_hw_log(line)
-        finally:
-            code = proc.wait()
-            self._append_hw_log(f"\n[进程结束，exit code={code}]\n")
 
     def _append_hw_log(self, text):
         def do_append():
@@ -427,7 +413,7 @@ class Toolbox(tk.Tk):
             pass
 
     def run_flow(self, extra_args):
-        if self.flow_proc and self.flow_proc.poll() is None:
+        if self.flow_runner.is_running():
             messagebox.showinfo("正在运行", "全流程任务还在执行，请等它结束")
             return
         yt = Path(self.cfg["yuketang_dir"])
@@ -443,54 +429,51 @@ class Toolbox(tk.Tk):
         env["PYTHONIOENCODING"] = "utf-8"
         env["YT_ACCOUNT"] = self.current_account
         try:
-            self.flow_proc = subprocess.Popen(
-                cmd, cwd=str(yt), env=env,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, encoding="utf-8", errors="replace", bufsize=1,
-            )
+            self.flow_runner.start(cmd, str(yt), env)
         except Exception as exc:
             messagebox.showerror("启动失败", str(exc))
             self._set_flow_status("启动失败", "#C62828")
             return
         self._set_flow_status("运行中（账号：" + self.current_account + "）", "#2F5BCC")
-        threading.Thread(target=self._pump_flow_output, args=(self.flow_proc,), daemon=True).start()
 
     def stop_flow(self):
-        proc = self.flow_proc
-        if not proc or proc.poll() is not None:
+        if not self.flow_runner.stop():
             self._set_flow_status("未运行", "#64748B")
             return
-        try:
-            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
-        except Exception as exc:
-            self._append_flow_log(f"\n[停止失败：{exc}]\n")
         self._append_flow_log("\n[用户停止了全流程]\n")
         self._set_flow_status("已停止", "#C62828")
-        self.flow_proc = None
 
-    def _pump_flow_output(self, proc):
+    def _on_flow_line(self, line):
+        self._append_flow_log(line)
         stage_names = {
             "video": "视频", "courseware": "课件", "tuwen": "图文",
             "discussion": "讨论", "screenshot": "截图作业",
             "ai": "AI 作业", "homework": "作业",
         }
-        try:
-            for line in proc.stdout:
-                self._append_flow_log(line)
-                for key, label in stage_names.items():
-                    if f"开始 {key}" in line:
-                        self._set_flow_status(f"运行中 · 正在跑{label}", "#2F5BCC")
-                    elif f"结束 {key}" in line:
-                        self._set_flow_status(f"运行中 · {label}完成", "#2F5BCC")
-                if "阶段失败，停止后续阶段" in line:
-                    self._set_flow_status("运行中 · 有阶段失败", "#C62828")
-        finally:
-            code = proc.wait()
-            self._append_flow_log(f"\n[全流程结束，exit code={code}]\n")
-            self._set_flow_status(
-                "已完成" if code == 0 else f"已结束（exit {code}）",
-                "#2E7D32" if code == 0 else "#C62828",
-            )
+        for key, label in stage_names.items():
+            if f"开始 {key}" in line:
+                self._set_flow_status(f"运行中 · 正在跑{label}", "#2F5BCC")
+            elif f"结束 {key}" in line:
+                self._set_flow_status(f"运行中 · {label}完成", "#2F5BCC")
+        if "阶段失败，停止后续阶段" in line:
+            self._set_flow_status("运行中 · 有阶段失败", "#C62828")
+
+    def _on_flow_exit(self, code):
+        self._append_flow_log(f"\n[全流程结束，exit code={code}]\n")
+        self._set_flow_status(
+            "已完成" if code == 0 else f"已结束（exit {code}）",
+            "#2E7D32" if code == 0 else "#C62828",
+        )
+
+    def _on_hw_exit(self, code):
+        self._append_hw_log(f"\n[进程结束，exit code={code}]\n")
+
+    def _on_tp_exit(self, code):
+        self._append_tp_log(f"\n[第三方联动结束，exit code={code}]\n")
+
+    def _on_account_exit(self, code):
+        self._append_account_log(f"\n[账号任务结束，exit code={code}]\n")
+        self.after(0, self.refresh_accounts)
 
     def _append_flow_log(self, text):
         def do_append():
@@ -543,7 +526,7 @@ class Toolbox(tk.Tk):
         self.tp_log.configure(state="disabled")
 
     def run_bridge(self, extra_args):
-        if self.tp_proc and self.tp_proc.poll() is None:
+        if self.tp_runner.is_running():
             messagebox.showinfo("正在运行", "第三方联动任务还在执行")
             return
         yt = Path(self.cfg["yuketang_dir"])
@@ -558,23 +541,9 @@ class Toolbox(tk.Tk):
         cmd = [self.python_exe(), "-X", "utf8", "-u", "third_party_bridge.py"] + extra_args
         self._append_tp_log("\n$ " + " ".join(cmd) + "\n")
         try:
-            self.tp_proc = subprocess.Popen(
-                cmd, cwd=str(yt), env=env,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, encoding="utf-8", errors="replace", bufsize=1,
-            )
+            self.tp_runner.start(cmd, str(yt), env)
         except Exception as exc:
             messagebox.showerror("启动失败", str(exc))
-            return
-        threading.Thread(target=self._pump_tp_output, args=(self.tp_proc,), daemon=True).start()
-
-    def _pump_tp_output(self, proc):
-        try:
-            for line in proc.stdout:
-                self._append_tp_log(line)
-        finally:
-            code = proc.wait()
-            self._append_tp_log(f"\n[第三方联动结束，exit code={code}]\n")
 
     def _append_tp_log(self, text):
         def do_append():
@@ -679,7 +648,7 @@ class Toolbox(tk.Tk):
         return "default"
 
     def run_account_cmd(self, extra_args):
-        if self.account_proc and self.account_proc.poll() is None:
+        if self.account_runner.is_running():
             messagebox.showinfo("正在运行", "账号任务还在执行，请等它结束")
             return
         yt = Path(self.cfg["yuketang_dir"])
@@ -693,24 +662,9 @@ class Toolbox(tk.Tk):
         cmd = [self.python_exe(), "-X", "utf8", "-u", "account_manager.py"] + extra_args
         self._append_account_log("\n$ " + " ".join(cmd) + "\n")
         try:
-            self.account_proc = subprocess.Popen(
-                cmd, cwd=str(yt), env=env,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, encoding="utf-8", errors="replace", bufsize=1,
-            )
+            self.account_runner.start(cmd, str(yt), env)
         except Exception as exc:
             messagebox.showerror("启动失败", str(exc))
-            return
-        threading.Thread(target=self._pump_account_output, args=(self.account_proc,), daemon=True).start()
-
-    def _pump_account_output(self, proc):
-        try:
-            for line in proc.stdout:
-                self._append_account_log(line)
-        finally:
-            code = proc.wait()
-            self._append_account_log(f"\n[账号任务结束，exit code={code}]\n")
-            self.after(0, self.refresh_accounts)
 
     def _append_account_log(self, text):
         def do_append():

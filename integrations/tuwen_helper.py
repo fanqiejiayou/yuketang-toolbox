@@ -13,6 +13,7 @@ from playwright.sync_api import sync_playwright
 
 from account_paths import EDGE_ARGS, account_dir, cleanup_profile_edge, profile_disc
 from course_config import get_course_name
+from yt_selectors import COURSE_CARD, UNFINISHED_TEXT
 
 BASE_DIR = Path(__file__).resolve().parent
 COURSE_NAME = get_course_name()
@@ -31,9 +32,9 @@ def get_tuwen_items(page):
     except Exception:
         page.get_by_text("我听的课", exact=True).first.click(timeout=5000)
     time.sleep(4)
-    page.locator("div.lesson-cardS").filter(has_text=COURSE_NAME).first.click(timeout=8000)
+    page.locator(COURSE_CARD).filter(has_text=COURSE_NAME).first.click(timeout=8000)
     time.sleep(4)
-    page.get_by_text("未完成", exact=True).first.click(timeout=5000)
+    page.get_by_text(UNFINISHED_TEXT, exact=True).first.click(timeout=5000)
     time.sleep(5)
     unfinished_url = page.url
     items = page.evaluate(
