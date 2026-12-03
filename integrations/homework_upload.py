@@ -49,6 +49,22 @@ def match_item(title):
     return None, ""
 
 
+def has_uploaded_attachment(page):
+    selectors = (
+        ".homework-attachment-list__item",
+        ".el-upload-list__item",
+        ".attachment-list-item",
+        "[class*=attachment] .name",
+    )
+    for selector in selectors:
+        try:
+            if page.locator(selector).count():
+                return True
+        except Exception:
+            pass
+    return ".png" in page.inner_text("body")
+
+
 def open_exercise(page, classroom_id, exercise_id):
     url = (
         "https://www.yuketang.cn/v2/web/iframe-exercise/"
@@ -123,8 +139,8 @@ def main():
                 print(f"\n打开 {item['id']} {item['title']}，准备提交")
                 open_exercise(page, classroom_id, item["id"])
                 body = page.inner_text("body")
-                if ".png" not in body:
-                    print("  没有检测到已上传的 .png 附件，跳过")
+                if not has_uploaded_attachment(page):
+                    print("  没有检测到已上传附件，跳过")
                     continue
                 try:
                     current = page.frame_locator("#ueditor_0").locator("body").inner_text().strip()

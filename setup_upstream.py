@@ -14,25 +14,31 @@ UPSTREAM = ROOT / "upstream"
 YUKETANG = UPSTREAM / "yuketang-auto"
 RAINCLASS = UPSTREAM / "Rainclass_Assistant"
 INTEGRATIONS = ROOT / "integrations"
+YUKETANG_COMMIT = "7e18c7f13bff86202928ee9e576024a4b3d71013"
+RAINCLASS_COMMIT = "ba898b3e786b2a51df97b175a0f077cb940ef71e"
 
 
-def clone(url, dst):
+def clone(url, dst, commit=None):
     if dst.exists():
         print(f"[skip] 已存在：{dst}")
         return
     print(f"[clone] {url} -> {dst}")
-    subprocess.check_call(["git", "clone", "--depth", "1", url, str(dst)])
+    subprocess.check_call(["git", "clone", "--no-checkout", url, str(dst)])
+    if commit:
+        subprocess.check_call(["git", "-C", str(dst), "fetch", "--depth", "1", "origin", commit])
+        subprocess.check_call(["git", "-C", str(dst), "checkout", "--detach", commit])
+        print(f"[pin] {dst.name} -> {commit[:8]}")
 
 
 def main():
     UPSTREAM.mkdir(exist_ok=True)
     try:
-        clone("https://github.com/xyUUoo/yuketang-auto.git", YUKETANG)
+        clone("https://github.com/xyUUoo/yuketang-auto.git", YUKETANG, YUKETANG_COMMIT)
     except Exception as exc:
         print(f"[error] yuketang-auto 克隆失败：{exc}")
         return 1
     try:
-        clone("https://github.com/CodingAQ/Rainclass_Assistant.git", RAINCLASS)
+        clone("https://github.com/CodingAQ/Rainclass_Assistant.git", RAINCLASS, RAINCLASS_COMMIT)
     except Exception as exc:
         print(f"[warn] Rainclass_Assistant 可选，克隆失败：{exc}")
 

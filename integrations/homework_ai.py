@@ -19,7 +19,10 @@ from pathlib import Path
 import requests
 from playwright.sync_api import sync_playwright
 
-from decrypt_problem import Decrypt_problem
+try:
+    from decrypt_problem import Decrypt_problem
+except Exception:
+    Decrypt_problem = None
 from account_paths import EDGE_ARGS, account_dir, cleanup_profile_edge, homework_log, profile_disc
 from course_config import get_course_name
 
@@ -63,7 +66,7 @@ def ask_ai(config, question, course_name):
     payload = {
         "model": config["model"],
         "messages": [
-            {"role": "system", "content": "你是一个严谨、务实的大学课程作业助手。"},
+            {"role": "system", "content": config.get("system_prompt") or "你是一个严谨、务实的大学课程作业助手。"},
             {"role": "user", "content": prompt},
         ],
         "temperature": 0.6,
@@ -137,8 +140,19 @@ def font_mapping(page):
     )
     if not m:
         return {}
+    if Decrypt_problem is None:
+        log("未提供可合法分发的字体解密模块，题目文字可能乱码；请自行提供有授权的 decrypt_problem")
+        return {}
     decrypt = Decrypt_problem(header={"User-Agent": "Mozilla/5.0"})
-    return decrypt.decrypt_font(m.group(1), str(BASE_DIR / "mapping_file.json"))
+    mapping_path = BASE_DIR / "mapping_file.json"
+    if not mapping_path.exists():
+        log("缺少 mapping_file.json，题目文字可能乱码")
+        return {}
+    try:
+        return decrypt.decrypt_font(m.group(1), str(mapping_path))
+    except Exception as exc:
+        log(f"字体解密不可用，题目文字可能乱码：{exc}")
+        return {}
 
 
 def decrypt_text(text, mapping):
@@ -163,7 +177,9 @@ def process_one(page, classroom_id, item, config, submit=False):
     mapping = font_mapping(page)
     log(f"字体映射 {len(mapping)} 项")
     subject_items = page.locator(".subject-item")
-    processed = 0
+    records = []
+    editor_keys = page.evaluate("() => Object.keys((window.UE && window.UE.instants) || {})")
+
     for i in range(subject_items.count()):
         subject = subject_items.nth(i)
         if subject.locator(".problem-body").count() == 0:
@@ -173,13 +189,14 @@ def process_one(page, classroom_id, item, config, submit=False):
         type_text = ""
         if subject.locator(".item-type").count():
             type_text = subject.locator(".item-type").inner_text().strip().replace("\n", " ")
-        log(f"题目类型：{type_text}")
-        log(f"题目全文：{question[:500].replace(chr(10), ' ')}")
+        log(f"[{i + 1}] 题目类型：{type_text}")
+        log(f"[{i + 1}] 题目全文：{question[:500].replace(chr(10), ' ')}")
         answer = ask_ai(config, question, COURSE_NAME)
-        log(f"AI 答案（前 300 字）：{answer[:300].replace(chr(10), ' ')}")
+        log(f"[{i + 1}] AI 答案（前 300 字）：{answer[:300].replace(chr(10), ' ')}")
         record = {
             "id": exercise_id,
             "title": item["title"],
+            "index": i + 1,
             "type": type_text,
             "question": question,
             "answer": answer,
@@ -191,69 +208,71 @@ def process_one(page, classroom_id, item, config, submit=False):
                 "<p>" + html.escape(line) + "</p>" for line in answer.split("\n") if line.strip()
             ) or "<p></p>"
             page.evaluate(
-                """(content) => {
-                    const eds = window.UE.instants;
-                    const ed = eds[Object.keys(eds)[0]];
-                    ed.setContent(content);
+                """({key, content}) => {
+                    const eds = window.UE.instants || {};
+                    const keys = Object.keys(eds);
+                    const ed = eds[key] || eds[keys[0]];
+                    if (ed) ed.setContent(content);
                 }""",
-                html_answer,
+                {"key": editor_keys[i] if i < len(editor_keys) else "", "content": html_answer},
             )
-            time.sleep(2)
-            submit_btn = page.locator(
+            time.sleep(1)
+        records.append(record)
+
+    if submit and records:
+        submit_btn = page.locator(
+            ".student-problem-footer__action .rain-btn"
+        ).filter(has_text="提交").first
+        if submit_btn.count() == 0:
+            log("找不到提交按钮")
+        else:
+            before_text = submit_btn.inner_text().strip()
+            submit_btn.click(timeout=10000)
+            time.sleep(10)
+            body_text = page.inner_text("body")
+            after_btn = page.locator(
                 ".student-problem-footer__action .rain-btn"
             ).filter(has_text="提交").first
-            if submit_btn.count() == 0:
-                log("找不到提交按钮，跳过")
+            after_text = after_btn.inner_text().strip() if after_btn.count() else ""
+            success = (
+                "提交成功" in body_text
+                or "本题得分" in body_text
+                or "未批改" in body_text
+                or (after_text and after_text != before_text and "剩余" in after_text)
+            )
+            if not success:
+                for label in ("帮我提交", "仅提交本题", "确定"):
+                    btn = page.get_by_text(label, exact=True)
+                    if btn.count():
+                        try:
+                            btn.first.click(timeout=3000)
+                            time.sleep(3)
+                            if (
+                                "提交成功" in page.inner_text("body")
+                                or "本题得分" in page.inner_text("body")
+                                or "未批改" in page.inner_text("body")
+                            ):
+                                success = True
+                                break
+                        except Exception:
+                            pass
+            for record in records:
+                record["submitted"] = success
+            if success:
+                log(f"作业 {exercise_id} 提交成功，共 {len(records)} 题")
             else:
-                before_text = submit_btn.inner_text().strip()
-                submit_btn.click(timeout=10000)
-                time.sleep(10)
-                body_text = page.inner_text("body")
-                after_btn = page.locator(
-                    ".student-problem-footer__action .rain-btn"
-                ).filter(has_text="提交").first
-                after_text = (
-                    after_btn.inner_text().strip() if after_btn.count() else ""
-                )
-                if (
-                    "提交成功" in body_text
-                    or "本题得分" in body_text
-                    or "未批改" in body_text
-                    or (after_text and after_text != before_text and "剩余" in after_text)
-                ):
-                    record["submitted"] = True
-                    log(f"作业 {exercise_id} 提交成功")
-                else:
-                    # 可能弹出确认框，优先点“帮我提交 / 仅提交本题”
-                    for label in ("帮我提交", "仅提交本题", "确定"):
-                        btn = page.get_by_text(label, exact=True)
-                        if btn.count():
-                            try:
-                                btn.first.click(timeout=3000)
-                                time.sleep(3)
-                                if (
-                                    "提交成功" in page.inner_text("body")
-                                    or "本题得分" in page.inner_text("body")
-                                    or "未批改" in page.inner_text("body")
-                                ):
-                                    record["submitted"] = True
-                                    log(f"作业 {exercise_id} 提交成功（确认后）")
-                                    break
-                            except Exception:
-                                pass
-                    if not record["submitted"]:
-                        log(f"作业 {exercise_id} 提交状态未确认，请检查")
-        with open(LOG_FILE, "a", encoding="utf-8") as f:
-            f.write(json.dumps(record, ensure_ascii=False) + "\n")
-        processed += 1
-        break
-    return processed
+                log(f"作业 {exercise_id} 提交状态未确认，请检查")
 
+    with open(LOG_FILE, "a", encoding="utf-8") as f:
+        for record in records:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    return len(records)
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", default="", help="只处理指定作业 ID，逗号分隔")
     parser.add_argument("--submit", action="store_true", help="真正写入并提交（默认只生成答案）")
+    parser.add_argument("--dry-run", action="store_true", help="只生成答案，不提交（默认行为）")
     parser.add_argument("--all", action="store_true", help="包含所有作业（默认只处理课后作业）")
     args = parser.parse_args()
 

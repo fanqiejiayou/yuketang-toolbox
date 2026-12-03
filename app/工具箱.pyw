@@ -193,7 +193,7 @@ class Toolbox(tk.Tk):
         btns.pack(fill="x")
         ttk.Button(btns, text="开始 / 继续刷课", style="Accent.TButton", command=self.start_video).pack(side="left")
         ttk.Button(btns, text="停止刷课", style="Danger.TButton", command=self.stop_video).pack(side="left", padx=8)
-        ttk.Button(btns, text="打开实时日志文件", command=lambda: open_path(Path(self.cfg["yuketang_dir"]) / "log.txt")).pack(side="left")
+        ttk.Button(btns, text="打开实时日志文件", command=lambda: open_path(self.account_root() / "log.txt")).pack(side="left")
         ttk.Button(btns, text="打开项目目录", command=lambda: open_path(self.cfg["yuketang_dir"])).pack(side="left", padx=8)
         ttk.Button(btns, text="刷新", command=self.refresh_video_status).pack(side="left")
 
@@ -261,17 +261,17 @@ class Toolbox(tk.Tk):
 
         ai_box = ttk.LabelFrame(tab, text="AI 文本作业（课后作业）", padding=10, style="Section.TLabelframe")
         ai_box.pack(fill="x", pady=(0, 8))
-        self.ai_label = ttk.Label(
+        self.homework_ai_label = ttk.Label(
             ai_box,
             text="自动读取课后作业题目，用 AI 生成答案并填写到编辑器。当前接口：" + self.ai_model_summary(),
             style="Sub.TLabel",
         )
-        self.ai_label.pack(anchor="w")
+        self.homework_ai_label.pack(anchor="w")
         ai_row = ttk.Frame(ai_box)
         ai_row.pack(fill="x", pady=(8, 0))
         ttk.Button(ai_row, text="生成答案（不提交）", style="Ghost.TButton", command=lambda: self.run_homework_ai([])).pack(side="left")
         ttk.Button(ai_row, text="AI 作答并提交", style="Danger.TButton", command=self.confirm_ai_submit).pack(side="left", padx=8)
-        ttk.Button(ai_row, text="刷新配置", style="Ghost.TButton", command=lambda: self.ai_label.configure(text="当前 AI：" + self.ai_model_summary())).pack(side="left")
+        ttk.Button(ai_row, text="刷新配置", style="Ghost.TButton", command=lambda: self.homework_ai_label.configure(text="当前 AI：" + self.ai_model_summary())).pack(side="left")
 
         single_box = ttk.LabelFrame(tab, text="单步学习任务（不提交）", padding=10, style="Section.TLabelframe")
         single_box.pack(fill="x", pady=(0, 8))
@@ -809,9 +809,9 @@ class Toolbox(tk.Tk):
 
         info = ttk.LabelFrame(tab, text="AI 配置（作业/讨论用，视频不需要）", padding=12, style="Section.TLabelframe")
         info.pack(fill="x", pady=(8, 0))
-        self.ai_label = ttk.Label(info, text=self.ai_summary())
-        self.ai_label.pack(anchor="w")
-        ttk.Button(info, text="刷新 AI 配置", command=lambda: self.ai_label.configure(text=self.ai_summary())).pack(anchor="w", pady=(8, 0))
+        self.settings_ai_label = ttk.Label(info, text=self.ai_summary())
+        self.settings_ai_label.pack(anchor="w")
+        ttk.Button(info, text="刷新 AI 配置", command=lambda: self.settings_ai_label.configure(text=self.ai_summary())).pack(anchor="w", pady=(8, 0))
 
     # ---------------- helpers ----------------
     def ai_summary(self):
@@ -881,9 +881,9 @@ class Toolbox(tk.Tk):
                     cwd = proc.cwd()
                 except Exception:
                     pass
-                if "yuketang-auto-master" in cmd or os.path.normcase(cwd) == os.path.normcase(
-                    self.cfg["yuketang_dir"]
-                ):
+                project = Path(self.cfg["yuketang_dir"]).resolve()
+                cwd_path = Path(cwd).resolve() if cwd else None
+                if project.name in cmd or (cwd_path and cwd_path == project):
                     pids.add(proc.info["pid"])
             except Exception:
                 continue
@@ -1051,8 +1051,10 @@ class Toolbox(tk.Tk):
         for key, var in self.entries.items():
             self.cfg[key] = var.get().strip()
         save_config(self.cfg)
+        self.video_engine = VideoEngine(self.cfg["yuketang_dir"])
+        self.rainclass_engine = RainclassEngine(self.cfg["rainclass_dir"])
         self.video_progress_var.set("课程：" + self.cfg.get("course_name", ""))
-        self.status_var.set("设置已保存")
+        self.status_var.set("设置已保存，引擎路径已刷新")
 
 
 def main():

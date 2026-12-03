@@ -45,7 +45,7 @@ def ask_ai(config, topic):
     payload = {
         "model": config["model"],
         "messages": [
-            {"role": "system", "content": "你是一个乐于参与课堂讨论的软件工程专业学生。"},
+            {"role": "system", "content": config.get("system_prompt") or "你是一个乐于参与课堂讨论的软件工程专业学生。"},
             {"role": "user", "content": prompt},
         ],
         "temperature": 0.7,
@@ -161,6 +161,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", default="")
     parser.add_argument("--submit", action="store_true")
+    parser.add_argument("--dry-run", action="store_true", help="只生成内容，不提交（默认行为）")
     args = parser.parse_args()
     config = load_config()
     only = {x.strip() for x in args.only.split(",") if x.strip()}

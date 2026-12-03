@@ -22,7 +22,7 @@ integrations/        # 雨课堂自动化适配脚本（本项目自己的代码
 docs/                # 使用说明和界面截图
 docs/images/         # README 使用的界面预览图
 setup_upstream.py    # 克隆上游项目并覆盖集成脚本
-config.example.json  # 配置模板
+app/config.example.json  # 配置模板
 ```
 
 ## 快速开始
@@ -34,7 +34,7 @@ config.example.json  # 配置模板
 pip install -r requirements.txt
 ```
 
-3. 克隆上游并部署集成脚本（会自动复制 decrypt_problem、mapping_file.json 和 AI 配置模板）：
+3. 克隆上游并部署集成脚本（会复制集成脚本、把 AI 模板生成到 upstream；本仓库不携带无授权的字体解密实现）：
 
 ```bash
 python setup_upstream.py
