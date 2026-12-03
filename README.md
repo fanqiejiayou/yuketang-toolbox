@@ -139,3 +139,5 @@ python tests/smoke_imports.py
 ```
 
 确认 11 个集成模块都能导入（P0 修复验证）。
+
+发布说明见 [RELEASE_NOTES.md](RELEASE_NOTES.md)。

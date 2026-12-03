@@ -20,5 +20,7 @@ jobs:
         run: |
           python -m compileall -q app integrations tests setup_upstream.py
           python -m py_compile app/工具箱.pyw
+      - name: Release safety check
+        run: python tests/check_release.py
       - name: Pytest (includes Windows environment checks)
         run: pytest -q
