@@ -1,6 +1,8 @@
-# 网课工具箱（开源版）
+# 雨课堂网课工具箱（开源版）
 
 雨课堂主站自动化控制台：视频、课件、作业、讨论、账号 Profile，以及 OCS / 鸿鹄易学的启动与 Cookie 联动。
+
+经测试确认昆明理工大学津桥学院可用，其他学校未测试。
 
 ## 目录结构
 
@@ -64,6 +66,7 @@ python app/工具箱.pyw
 - `setup_upstream.py` 会从 GitHub 克隆上游项目，请遵守各上游项目的许可证和使用条款；
 - 不要提交 `edge_profile*`、`accounts/`、`ai_config.json`、作业答案记录或任何 Cookie；
 - 自动化提交可能违反平台规则，使用风险自行承担。
+- 仅供学习交流使用
 
 ## 许可证
 
@@ -87,8 +90,8 @@ python app/工具箱.pyw
 ### 工具与协作
 
 - **Python / Playwright / Microsoft Edge**：自动化运行时；
-- **DeepSeek Harness（AI 编程助手，基于 deepseek-v4.1-flash）**：参与代码梳理、调试、界面整理、文档编写与便携版打包；
-- **fanqiejiayou**：项目维护与需求整理；
+- **DeepSeek Harness（AI 助手，基于 deepseek-v4.1-flash）**：参与代码梳理、调试、界面整理、文档编写与便携版打包；
+- **fanqiejiayou**（[GitHub](https://github.com/fanqiejiayou)）：项目维护与需求整理；
 - **fanqiejiayou1024**（[GitHub](https://github.com/fanqiejiayou1024)）：参与测试。
 
 本仓库只包含控制台和适配层代码，不包含上表中的第三方源码、安装包、账号 Cookie 或登录 profile。使用上游项目时请遵守各自许可证与平台规则。
