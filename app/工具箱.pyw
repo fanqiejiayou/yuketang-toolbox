@@ -386,16 +386,23 @@ class Toolbox(tk.Tk):
         )
         self.flow_status_label.pack(side="left")
 
-        row = ttk.Frame(tab, padding=(0, 10, 0, 0))
+        row = ttk.Frame(tab, padding=(0, 10, 0, 10))
         row.pack(fill="x")
-        ttk.Button(row, text="一键全流程（含提交）", style="Danger.TButton", command=lambda: self.run_flow(["--submit"])).pack(side="left")
-        ttk.Button(row, text="仅课件（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "courseware", "--submit"])).pack(side="left", padx=8)
-        ttk.Button(row, text="仅截图作业（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "screenshot", "--submit"])).pack(side="left")
-        ttk.Button(row, text="仅 AI 作业（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "ai", "--submit"])).pack(side="left", padx=8)
-        row2 = ttk.Frame(tab)
-        row2.pack(fill="x", pady=(0, 10))
-        ttk.Button(row2, text="仅讨论（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "discussion", "--submit"])).pack(side="left")
-        ttk.Button(row2, text="停止", style="Danger.TButton", command=self.stop_flow).pack(side="left", padx=8)
+        for col in range(3):
+            row.columnconfigure(col, weight=1)
+        flow_buttons = [
+            ("一键全流程（含提交）", lambda: self.run_flow(["--submit"])),
+            ("仅课件（提交）", lambda: self.run_flow(["--stage", "courseware", "--submit"])),
+            ("仅截图作业（提交）", lambda: self.run_flow(["--stage", "screenshot", "--submit"])),
+            ("仅 AI 作业（提交）", lambda: self.run_flow(["--stage", "ai", "--submit"])),
+            ("仅讨论（提交）", lambda: self.run_flow(["--stage", "discussion", "--submit"])),
+            ("停止", self.stop_flow),
+        ]
+        for idx, (label, command) in enumerate(flow_buttons):
+            r, c = divmod(idx, 3)
+            ttk.Button(row, text=label, style="Danger.TButton", command=command).grid(
+                row=r, column=c, sticky="we", padx=(0, 8 if c < 2 else 0), pady=(0, 4)
+            )
 
         ttk.Label(tab, text="全流程日志", style="Sub.TLabel").pack(anchor="w", pady=(4, 2))
         self.flow_log = scrolledtext.ScrolledText(
