@@ -88,7 +88,8 @@ python app/工具箱.pyw
 
 - **Python / Playwright / Microsoft Edge**：自动化运行时；
 - **DeepSeek Harness（AI 编程助手，基于 deepseek-v4.1-flash）**：参与代码梳理、调试、界面整理、文档编写与便携版打包；
-- **fanqiejiayou**：项目维护与需求整理。
+- **fanqiejiayou**：项目维护与需求整理；
+- **fanqiejiayou1024**（[GitHub](https://github.com/fanqiejiayou1024)）：参与测试。
 
 本仓库只包含控制台和适配层代码，不包含上表中的第三方源码、安装包、账号 Cookie 或登录 profile。使用上游项目时请遵守各自许可证与平台规则。
 
