@@ -10,6 +10,9 @@ try:
 except Exception:
     psutil = None
 
+# Edge 的 DoH/Async DNS 在本机访问雨课堂会触发连接重置，统一关闭。
+EDGE_ARGS = ["--mute-audio", "--disable-features=UseDnsHttpsSvcb,AsyncDns"]
+
 BASE_DIR = Path(__file__).resolve().parent
 
 

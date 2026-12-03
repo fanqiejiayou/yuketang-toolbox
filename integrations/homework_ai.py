@@ -20,7 +20,7 @@ import requests
 from playwright.sync_api import sync_playwright
 
 from decrypt_problem import Decrypt_problem
-from account_paths import account_dir, cleanup_profile_edge, homework_log, profile_disc
+from account_paths import EDGE_ARGS, account_dir, cleanup_profile_edge, homework_log, profile_disc
 
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_FILE = BASE_DIR / "ai_config.json"
@@ -266,7 +266,7 @@ def main():
 
     with sync_playwright() as p:
         context = p.chromium.launch_persistent_context(
-            str(PROFILE_DIR), channel="msedge", headless=True, no_viewport=True
+            str(PROFILE_DIR), channel="msedge", headless=True, no_viewport=True, args=EDGE_ARGS
         )
         page = context.pages[0] if context.pages else context.new_page()
         classroom_id, items = get_homework_items(page)

@@ -14,7 +14,7 @@ from pathlib import Path
 import psutil
 from playwright.sync_api import sync_playwright
 
-from account_paths import BASE_DIR, account_dir, is_default, profile_disc, safe_name
+from account_paths import BASE_DIR, EDGE_ARGS, account_dir, is_default, profile_disc, safe_name
 
 META_FILE = BASE_DIR / "accounts.json"
 BACKUP_DIR = BASE_DIR / "backup" / "accounts"
@@ -108,7 +108,7 @@ def login(name, reset=False):
     with sync_playwright() as p:
         context = p.chromium.launch_persistent_context(
             str(profile), channel="msedge", headless=False, no_viewport=True,
-            args=["--mute-audio"],
+            args=EDGE_ARGS,
         )
         page = context.pages[0] if context.pages else context.new_page()
         page.goto(INDEX_URL, timeout=60000, wait_until="domcontentloaded")

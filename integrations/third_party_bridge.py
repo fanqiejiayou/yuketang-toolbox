@@ -32,7 +32,7 @@ try:
 except Exception:
     psutil = None
 
-from account_paths import profile_disc
+from account_paths import EDGE_ARGS, profile_disc
 
 APPDATA = Path(os.environ.get("APPDATA", ""))
 LOCALAPPDATA = Path(os.environ.get("LOCALAPPDATA", ""))
@@ -263,7 +263,7 @@ def import_to_profile(cookies):
         return 0
     with sync_playwright() as p:
         context = p.chromium.launch_persistent_context(
-            str(PROFILE_DIR), channel="msedge", headless=True, no_viewport=True
+            str(PROFILE_DIR), channel="msedge", headless=True, no_viewport=True, args=EDGE_ARGS
         )
         context.add_cookies(keep)
         context.close()
@@ -277,7 +277,7 @@ def export_profile_cookies():
     log(f"读取工作台 profile：{PROFILE_DIR}")
     with sync_playwright() as p:
         context = p.chromium.launch_persistent_context(
-            str(PROFILE_DIR), channel="msedge", headless=True, no_viewport=True
+            str(PROFILE_DIR), channel="msedge", headless=True, no_viewport=True, args=EDGE_ARGS
         )
         cookies = [c for c in context.cookies() if "yuketang" in c.get("domain", "").lower()]
         context.close()

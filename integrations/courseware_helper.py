@@ -11,7 +11,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from account_paths import account_dir, cleanup_profile_edge, profile_disc
+from account_paths import EDGE_ARGS, account_dir, cleanup_profile_edge, profile_disc
 
 BASE_DIR = Path(__file__).resolve().parent
 ACCOUNT_DIR = account_dir()
@@ -253,7 +253,7 @@ def main():
         log(f"已清理占用 profile 的残留 Edge 进程 {cleaned} 个")
     with sync_playwright() as p:
         context = p.chromium.launch_persistent_context(
-            str(PROFILE_DIR), channel="msedge", headless=True, no_viewport=True
+            str(PROFILE_DIR), channel="msedge", headless=True, no_viewport=True, args=EDGE_ARGS
         )
         page = context.pages[0] if context.pages else context.new_page()
         unfinished_url, items = get_courseware_items(page)
