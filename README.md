@@ -4,12 +4,23 @@
 
 经测试确认昆明理工大学津桥学院可用，其他学校未测试。
 
+## 界面预览
+
+| 主界面 | 作业 / AI |
+|---|---|
+| ![主界面](docs/images/ui-main.png) | ![作业 / AI](docs/images/ui-homework-ai.png) |
+
+| 全流程 | 第三方联动 / 多平台 |
+|---|---|
+| ![全流程](docs/images/ui-workflow.png) | ![第三方联动](docs/images/ui-multiplatform.png) |
+
 ## 目录结构
 
 ```text
 app/                 # 控制台 GUI 和 core 适配层（本项目自己的代码）
 integrations/        # 雨课堂自动化适配脚本（本项目自己的代码）
-docs/                # 使用说明
+docs/                # 使用说明和界面截图
+docs/images/         # README 使用的界面预览图
 setup_upstream.py    # 克隆上游项目并覆盖集成脚本
 config.example.json  # 配置模板
 ```
