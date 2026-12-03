@@ -68,3 +68,7 @@ python app/工具箱.pyw
 ## 许可证
 
 本项目自己的代码采用 MIT License，详见 `LICENSE`。第三方项目许可见 `THIRD_PARTY.md`。
+
+## 鸣谢
+
+上游仓库、工具和 AI 协作说明见 [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)。
