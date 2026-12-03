@@ -1,0 +1,13 @@
+{
+  "python": "python",
+  "pythonw": "pythonw",
+  "yuketang_dir": "upstream/yuketang-auto",
+  "rainclass_dir": "upstream/Rainclass_Assistant",
+  "course_name": "Web前端开发技术与实践",
+  "ocs_exe": "C:\\Users\\你的用户名\\AppData\\Local\\Programs\\OCS Desktop\\OCS Desktop.exe",
+  "honghue_exe": "D:\\oooo\\鸿鹄易学.exe",
+  "ocs_installer": "",
+  "honghue_installer": "",
+  "courseauto_userscript": "",
+  "ocs_userscript": ""
+}

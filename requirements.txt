@@ -1,0 +1,11 @@
+playwright==1.64.1
+psutil
+requests
+beautifulsoup4
+lxml
+fonttools
+qrcode
+pillow
+openai
+customtkinter
+pycryptodome

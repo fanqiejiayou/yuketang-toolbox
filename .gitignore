@@ -1,0 +1,31 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Local config / secrets
+app/config.json
+**/ai_config.json
+**/accounts.json
+**/accounts/
+**/edge_profile*/
+**/*cookies*.json
+**/homework_answers.json
+**/discussion_answers.json
+**/progress.json
+**/tasks.json
+**/log.txt
+**/watchdog.log
+**/backup/
+**/third_party_cookies/
+**/screenshots/
+.env
+.venv/
+venv/
+
+# Upstream clones
+upstream/
+
+# IDE
+.idea/
+.vscode/
