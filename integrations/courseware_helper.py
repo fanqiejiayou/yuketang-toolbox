@@ -12,11 +12,12 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from account_paths import EDGE_ARGS, account_dir, cleanup_profile_edge, profile_disc
+from course_config import get_course_name
 
 BASE_DIR = Path(__file__).resolve().parent
 ACCOUNT_DIR = account_dir()
 PROFILE_DIR = profile_disc()
-COURSE_NAME = "Web前端开发技术与实践"
+COURSE_NAME = get_course_name()
 INDEX_URL = "https://www.yuketang.cn/v2/web/index"
 
 
@@ -165,7 +166,7 @@ def get_missing_pages(page):
         return [], "", ""
 
 
-def brush_one(page, context, item, unfinished_url, dwell=1.0):
+def brush_one(page, context, item, unfinished_url, dwell=1.0, submit=False):
     name = item["name"]
     log(f"打开课件 {name}")
     before = len(context.pages)
@@ -213,8 +214,9 @@ def brush_one(page, context, item, unfinished_url, dwell=1.0):
                 pages = target.locator(".page")
                 pages.nth(idx).click(timeout=4000)
                 target.wait_for_timeout(int(max(dwell, 1.0) * 1000))
-                if not answer_short_question(target):
-                    answer_fill_blank(target)
+                if submit:
+                    if not answer_short_question(target):
+                        answer_fill_blank(target)
             except Exception as exc:
                 log(f"第 {idx + 1} 页处理失败：{exc}")
         # 再补一次当前页到末尾（有些页面由翻页事件触发）
@@ -247,6 +249,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dwell", type=float, default=1.0, help="每页停留秒数")
     ap.add_argument("--only", default="", help="只处理指定课件名关键词")
+    ap.add_argument("--submit", action="store_true", help="提交课件里的主观题/填空题")
     args = ap.parse_args()
     cleaned = cleanup_profile_edge(PROFILE_DIR)
     if cleaned:
@@ -261,7 +264,7 @@ def main():
         for item in items:
             if args.only and args.only not in item["name"]:
                 continue
-            brush_one(page, context, item, unfinished_url, dwell=args.dwell)
+            brush_one(page, context, item, unfinished_url, dwell=args.dwell, submit=args.submit)
         context.close()
 
 

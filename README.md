@@ -34,7 +34,7 @@ config.example.json  # 配置模板
 pip install -r requirements.txt
 ```
 
-3. 克隆上游并部署集成脚本：
+3. 克隆上游并部署集成脚本（会自动复制 decrypt_problem、mapping_file.json 和 AI 配置模板）：
 
 ```bash
 python setup_upstream.py
@@ -66,8 +66,9 @@ python app/工具箱.pyw
 
 - **雨课堂视频**：自动刷未完成视频；
 - **作业 / AI**：截图作业匹配上传、AI 文本作业；
-- **全流程**：视频 → 课件 → 讨论 → 作业；
+- **全流程**：视频 → 课件 → 图文 → 讨论 → 作业；
 - **课件**：自动翻页，处理课件主观题/填空题；
+- **图文**：自动打开图文任务、标记已读；
 - **账号管理**：按名字隔离 profile、进度、作业记录；
 - **第三方联动**：启动 OCS / 鸿鹄，导出/导入 Cookie，自动停启应用。
 
@@ -107,3 +108,15 @@ python app/工具箱.pyw
 
 本仓库只包含控制台和适配层代码，不包含上表中的第三方源码、安装包、账号 Cookie 或登录 profile。使用上游项目时请遵守各自许可证与平台规则。
 
+
+## AI 配置
+
+`setup_upstream.py` 会从 `integrations/ai_config.example.json` 生成 `upstream/yuketang-auto/ai_config.json`。请编辑该文件，填写 `base_url`、`model`、`key`，可选 `student_name`。
+
+## 冒烟测试
+
+```bash
+python tests/smoke_imports.py
+```
+
+确认 11 个集成模块都能导入（P0 修复验证）。

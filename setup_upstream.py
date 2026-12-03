@@ -39,6 +39,15 @@ def main():
     for src in INTEGRATIONS.glob("*.py"):
         shutil.copy2(src, YUKETANG / src.name)
         print(f"[copy] {src.name} -> {YUKETANG}")
+    mapping = INTEGRATIONS / "mapping_file.json"
+    if mapping.exists():
+        shutil.copy2(mapping, YUKETANG / mapping.name)
+        print(f"[copy] {mapping.name} -> {YUKETANG}")
+    ai_example = INTEGRATIONS / "ai_config.example.json"
+    ai_target = YUKETANG / "ai_config.json"
+    if ai_example.exists() and not ai_target.exists():
+        shutil.copy2(ai_example, ai_target)
+        print(f"[copy] ai_config.example.json -> {ai_target}")
     cfg = ROOT / "app" / "config.example.json"
     target = ROOT / "app" / "config.json"
     if cfg.exists() and not target.exists():

@@ -273,6 +273,16 @@ class Toolbox(tk.Tk):
         ttk.Button(ai_row, text="AI 作答并提交", style="Danger.TButton", command=self.confirm_ai_submit).pack(side="left", padx=8)
         ttk.Button(ai_row, text="刷新配置", style="Ghost.TButton", command=lambda: self.ai_label.configure(text="当前 AI：" + self.ai_model_summary())).pack(side="left")
 
+        single_box = ttk.LabelFrame(tab, text="单步学习任务（不提交）", padding=10, style="Section.TLabelframe")
+        single_box.pack(fill="x", pady=(0, 8))
+        ttk.Label(single_box, text="从当前账号单独执行视频、课件或图文任务；日志在“全流程”页。", style="Sub.TLabel").pack(anchor="w")
+        single_row = ttk.Frame(single_box)
+        single_row.pack(fill="x", pady=(8, 0))
+        ttk.Button(single_row, text="仅视频", style="Ghost.TButton", command=lambda: self.run_flow(["--stage", "video"])).pack(side="left")
+        ttk.Button(single_row, text="仅课件", style="Accent.TButton", command=lambda: self.run_flow(["--stage", "courseware"])).pack(side="left", padx=8)
+        ttk.Button(single_row, text="仅课件（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "courseware", "--submit"])).pack(side="left")
+        ttk.Button(single_row, text="仅图文", style="Accent.TButton", command=lambda: self.run_flow(["--stage", "tuwen"])).pack(side="left", padx=8)
+
         ttk.Label(tab, text="执行日志", style="Sub.TLabel").pack(anchor="w", pady=(4, 2))
         self.hw_log = scrolledtext.ScrolledText(
             tab, height=14, wrap="word", font=("Consolas", 9),
@@ -321,6 +331,7 @@ class Toolbox(tk.Tk):
         env["PYTHONUTF8"] = "1"
         env["PYTHONIOENCODING"] = "utf-8"
         env["YT_ACCOUNT"] = self.current_account
+        env["YT_COURSE"] = self.cfg.get("course_name", "")
         cmd = [self.python_exe(), "-X", "utf8", "-u", script_name] + extra_args
         self._append_hw_log("\n$ " + " ".join(cmd) + "\n")
         try:
@@ -357,7 +368,7 @@ class Toolbox(tk.Tk):
         tab = ttk.Frame(self.notebook, padding=12)
         self.notebook.add(tab, text="全流程")
 
-        box = ttk.LabelFrame(tab, text="视频 → 课件 → 讨论 → 作业", padding=10, style="Section.TLabelframe")
+        box = ttk.LabelFrame(tab, text="视频 → 课件 → 图文 → 讨论 → 作业", padding=10, style="Section.TLabelframe")
         box.pack(fill="x")
         ttk.Label(
             box,
@@ -381,10 +392,10 @@ class Toolbox(tk.Tk):
         row = ttk.Frame(tab, padding=(0, 10))
         row.pack(fill="x")
         ttk.Button(row, text="一键全流程（含提交）", style="Danger.TButton", command=lambda: self.run_flow(["--submit"])).pack(side="left")
-        ttk.Button(row, text="仅视频", style="Ghost.TButton", command=lambda: self.run_flow(["--stage", "video"])).pack(side="left", padx=8)
-        ttk.Button(row, text="仅课件", style="Accent.TButton", command=lambda: self.run_flow(["--stage", "courseware"])).pack(side="left")
+        ttk.Button(row, text="仅截图作业（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "screenshot", "--submit"])).pack(side="left", padx=8)
+        ttk.Button(row, text="仅 AI 作业（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "ai", "--submit"])).pack(side="left")
         ttk.Button(row, text="仅讨论（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "discussion", "--submit"])).pack(side="left", padx=8)
-        ttk.Button(row, text="仅作业（提交）", style="Danger.TButton", command=lambda: self.run_flow(["--stage", "homework", "--submit"])).pack(side="left")
+        ttk.Button(row, text="停止", style="Danger.TButton", command=self.stop_flow).pack(side="left")
 
         ttk.Label(tab, text="全流程日志", style="Sub.TLabel").pack(anchor="w", pady=(4, 2))
         self.flow_log = scrolledtext.ScrolledText(
@@ -412,7 +423,7 @@ class Toolbox(tk.Tk):
         if not script.exists():
             messagebox.showerror("找不到脚本", "找不到：" + str(script))
             return
-        cmd = [self.python_exe(), "-X", "utf8", "-u", "full_workflow.py"] + extra_args
+        cmd = [self.python_exe(), "-X", "utf8", "-u", "full_workflow.py", "--course", self.cfg.get("course_name", "")] + extra_args
         self._append_flow_log("\n$ " + " ".join(cmd) + "\n")
         self._set_flow_status("启动中…（账号：" + self.current_account + "）", "#B26A00")
         env = os.environ.copy()
@@ -432,8 +443,25 @@ class Toolbox(tk.Tk):
         self._set_flow_status("运行中（账号：" + self.current_account + "）", "#2F5BCC")
         threading.Thread(target=self._pump_flow_output, args=(self.flow_proc,), daemon=True).start()
 
+    def stop_flow(self):
+        proc = self.flow_proc
+        if not proc or proc.poll() is not None:
+            self._set_flow_status("未运行", "#64748B")
+            return
+        try:
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+        except Exception as exc:
+            self._append_flow_log(f"\n[停止失败：{exc}]\n")
+        self._append_flow_log("\n[用户停止了全流程]\n")
+        self._set_flow_status("已停止", "#C62828")
+        self.flow_proc = None
+
     def _pump_flow_output(self, proc):
-        stage_names = {"video": "视频", "courseware": "课件", "discussion": "讨论", "homework": "作业"}
+        stage_names = {
+            "video": "视频", "courseware": "课件", "tuwen": "图文",
+            "discussion": "讨论", "screenshot": "截图作业",
+            "ai": "AI 作业", "homework": "作业",
+        }
         try:
             for line in proc.stdout:
                 self._append_flow_log(line)
@@ -442,6 +470,8 @@ class Toolbox(tk.Tk):
                         self._set_flow_status(f"运行中 · 正在跑{label}", "#2F5BCC")
                     elif f"结束 {key}" in line:
                         self._set_flow_status(f"运行中 · {label}完成", "#2F5BCC")
+                if "阶段失败，停止后续阶段" in line:
+                    self._set_flow_status("运行中 · 有阶段失败", "#C62828")
         finally:
             code = proc.wait()
             self._append_flow_log(f"\n[全流程结束，exit code={code}]\n")

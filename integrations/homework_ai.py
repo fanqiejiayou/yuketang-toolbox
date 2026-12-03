@@ -21,13 +21,14 @@ from playwright.sync_api import sync_playwright
 
 from decrypt_problem import Decrypt_problem
 from account_paths import EDGE_ARGS, account_dir, cleanup_profile_edge, homework_log, profile_disc
+from course_config import get_course_name
 
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_FILE = BASE_DIR / "ai_config.json"
 ACCOUNT_DIR = account_dir()
 PROFILE_DIR = profile_disc()
 LOG_FILE = homework_log()
-COURSE_NAME = "Web前端开发技术与实践"
+COURSE_NAME = get_course_name()
 INDEX_URL = "https://www.yuketang.cn/v2/web/index"
 
 
@@ -45,7 +46,7 @@ def ask_ai(config, question, course_name):
         "自我介绍" in question and len(question.strip()) <= 12
     ):
         prompt = (
-            "请以一名软件工程专业大学生“徐凡杰”的口吻，写一篇 200-300 字的自我介绍。"
+            f"请以一名{config.get('student_name') or '大学生'}的口吻，写一篇 200-300 字的自我介绍。"
             "内容包含性格特点、学习方向、兴趣爱好和团队合作，语言自然真诚，不要分点，不要代码，"
             "不要出现“作为一名AI”之类表述。直接输出正文。"
         )

@@ -16,13 +16,14 @@ import requests
 from playwright.sync_api import sync_playwright
 
 from account_paths import EDGE_ARGS, account_dir, cleanup_profile_edge, discussion_log, profile_disc
+from course_config import get_course_name
 
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_FILE = BASE_DIR / "ai_config.json"
 ACCOUNT_DIR = account_dir()
 PROFILE_DIR = profile_disc()
 LOG_FILE = discussion_log()
-COURSE_NAME = "Web前端开发技术与实践"
+COURSE_NAME = get_course_name()
 INDEX_URL = "https://www.yuketang.cn/v2/web/index"
 
 
