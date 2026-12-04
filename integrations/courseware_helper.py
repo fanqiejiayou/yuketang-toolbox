@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """雨课堂课件翻页助手：把每个课件的阅读进度补到最后一页。
 
-课件里的“作答/正确”是 PPT 静态图层，没有可提交的题干/选项接口；
-本脚本只负责翻页进度，不伪造答题。
+课件里的“作答/正确”是 PPT 静态图层；本脚本按顺序翻页补进度，
+加 --submit 时尝试提交可见的主观题、选择题和填空题。
 """
 import argparse
 import re
@@ -53,6 +53,14 @@ def get_courseware_items(page):
 
 
 def fill_ppt_editor(page, text="已完成本节内容的学习，理解并掌握了本节课的主要知识点。"):
+    # UEditor 懒加载，刚打开弹窗时 window.UE 还没就绪
+    for _ in range(20):
+        try:
+            if page.evaluate("() => !!(window.UE && window.UE.instants && Object.keys(window.UE.instants).length)"):
+                break
+        except Exception:
+            pass
+        page.wait_for_timeout(500)
     try:
         page.evaluate(
             """(text) => {
@@ -66,15 +74,32 @@ def fill_ppt_editor(page, text="已完成本节内容的学习，理解并掌握
         return True
     except Exception:
         pass
+    for selector in (UEDITOR_IFRAME, 'iframe[src*="ueditor"]'):
+        try:
+            body = page.frame_locator(selector).locator("body")
+            body.wait_for(timeout=8000)
+            body.click(timeout=4000)
+            page.keyboard.press("Control+A")
+            page.keyboard.type(text, delay=20)
+            return True
+        except Exception:
+            pass
+    log("  编辑器填写失败")
+    return False
+
+
+def swiper_to(page, idx):
+    """真正切换主课件 Swiper；进度是在离开当前页时由平台记录的。"""
     try:
-        body = page.frame_locator(UEDITOR_IFRAME).locator("body")
-        body.click(timeout=3000)
-        page.keyboard.press("Control+A")
-        page.keyboard.type(text, delay=20)
-        return True
-    except Exception as exc:
-        log(f"  编辑器填写失败：{exc}")
-        return False
+        page.evaluate(
+            """(idx) => {
+                const s = document.querySelector('.pptSwiper') && document.querySelector('.pptSwiper').swiper;
+                if (s) s.slideTo(idx, 400);
+            }""",
+            idx,
+        )
+    except Exception:
+        pass
 
 
 def answer_fill_blank(page):
@@ -144,6 +169,36 @@ def answer_short_question(page):
     return False
 
 
+def answer_choice_question(page):
+    """处理课件选择题：选择一个选项并点“提交”。"""
+    for selector in (MULTIPLE_CHOICE_LAYER, MULTIPLE_CHOICE_MA_LAYER):
+        layers = page.locator(selector)
+        for i in range(layers.count()):
+            el = layers.nth(i)
+            try:
+                text = (el.inner_text() or "").strip()
+                if "提交" not in text:
+                    continue
+                if el.evaluate("e => getComputedStyle(e).pointerEvents") == "none":
+                    continue
+                options = el.locator(".problembullet")
+                if options.count() == 0:
+                    continue
+                options.first.click(timeout=4000)
+                page.wait_for_timeout(800)
+                submit = el.locator(QUIZ_SUBMIT)
+                if submit.count() == 0:
+                    submit = el.locator(".submitButton")
+                if submit.count():
+                    submit.first.click(timeout=4000)
+                    page.wait_for_timeout(3000)
+                    log("  已提交课件选择题")
+                    return True
+            except Exception as exc:
+                log(f"  选择题处理失败：{exc}")
+    return False
+
+
 def get_missing_pages(page):
     """通过 view_depth 找出尚未读的页索引（0-based）。"""
     m = re.search(r"/studentCards/(\d+)/(\d+)/", page.url)
@@ -168,6 +223,7 @@ def get_missing_pages(page):
 
 
 def brush_one(page, context, item, unfinished_url, dwell=1.0, submit=False):
+    dwell = max(float(dwell), 2.0)
     name = item["name"]
     log(f"打开课件 {name}")
     before = len(context.pages)
@@ -207,32 +263,66 @@ def brush_one(page, context, item, unfinished_url, dwell=1.0, submit=False):
     if not missing and current >= total:
         log(f"{name} 已完成")
     else:
-        for idx in missing:
-            try:
-                # 每道题重新加载，避免上一题的 UEditor 已销毁
-                target.goto(target_url, wait_until="domcontentloaded", timeout=60000)
-                target.wait_for_timeout(6000)
-                pages = target.locator(PAGE_THUMB)
-                pages.nth(idx).click(timeout=4000)
-                target.wait_for_timeout(int(max(dwell, 1.0) * 1000))
-                if submit:
-                    if not answer_short_question(target):
-                        answer_fill_blank(target)
-            except Exception as exc:
-                log(f"第 {idx + 1} 页处理失败：{exc}")
-        # 再补一次当前页到末尾（有些页面由翻页事件触发）
-        for idx in range(current, total):
-            try:
-                if idx in missing:
-                    continue
-                pages.nth(idx).click(timeout=4000)
-                target.wait_for_timeout(500)
-            except Exception:
-                pass
-        target.wait_for_timeout(1500)
-        body = target.inner_text("body")
-        m2 = re.search(r"学习进度[：:]\s*(\d+)\s*/\s*(\d+)", body)
-        log(f"{name} 翻页后进度：{m2.group(1) + '/' + m2.group(2) if m2 else '未知'}")
+        # 平台按“顺序翻页”记录阅读；跳页只换预览，不增加进度。
+        # 一次不一定全部记满，最多补扫 3 轮，进度不动就停。
+        last_progress = current
+        for round_no in range(1, 5):
+            log(f"  第 {round_no}/4 轮顺序翻页")
+            for idx in range(total):
+                try:
+                    swiper_to(target, idx)
+                    target.wait_for_timeout(int(max(dwell, 1.0) * 1000))
+                    if submit:
+                        if not answer_short_question(target):
+                            if not answer_choice_question(target):
+                                answer_fill_blank(target)
+                except Exception as exc:
+                    log(f"第 {idx + 1} 页处理失败：{exc}")
+            # 让最后一页也产生一次“离开当前页”事件
+            if total > 1:
+                swiper_to(target, total - 2)
+                target.wait_for_timeout(1200)
+                swiper_to(target, total - 1)
+                target.wait_for_timeout(1200)
+            target.wait_for_timeout(1500)
+            body = target.inner_text("body")
+            m2 = re.search(r"学习进度[：:]\s*(\d+)\s*/\s*(\d+)", body)
+            if not m2:
+                log(f"{name} 翻页后进度：未知")
+                break
+            now = int(m2.group(1))
+            log(f"{name} 第 {round_no} 轮后进度：{m2.group(1)}/{m2.group(2)}")
+            if now >= total:
+                break
+            if now <= last_progress:
+                log(f"{name} 进度未增加，停止补扫")
+                break
+            last_progress = now
+        # 4 轮后仍有缺页：逐页定点补扫，优先处理课件题
+        if last_progress < total:
+            detail, _, _ = get_missing_pages(target)
+            remaining = [i for i in range(total) if i not in detail]
+            log(f"  四轮后仍有缺页，定点补扫：{remaining}")
+            for idx in remaining:
+                try:
+                    swiper_to(target, max(0, idx - 1))
+                    target.wait_for_timeout(1200)
+                    swiper_to(target, idx)
+                    target.wait_for_timeout(2500)
+                    if submit:
+                        if not answer_short_question(target):
+                            if not answer_choice_question(target):
+                                answer_fill_blank(target)
+                    if idx + 1 < total:
+                        swiper_to(target, idx + 1)
+                        target.wait_for_timeout(1200)
+                except Exception as exc:
+                    log(f"定点补扫第 {idx + 1} 页失败：{exc}")
+            target.wait_for_timeout(1500)
+            body = target.inner_text("body")
+            m3 = re.search(r"学习进度[：:]\s*(\d+)\s*/\s*(\d+)", body)
+            if m3:
+                log(f"{name} 定点补扫后进度：{m3.group(1)}/{m3.group(2)}")
     try:
         if target is not page:
             target.close()
