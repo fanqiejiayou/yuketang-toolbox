@@ -36,7 +36,7 @@ def main():
     ap.add_argument("--stage", choices=["all", "video", "courseware", "tuwen", "discussion", "screenshot", "ai", "homework"], default="all")
     ap.add_argument("--course", default=get_course_name())
     ap.add_argument("--submit", action="store_true", help="作业/讨论真正提交")
-    ap.add_argument("--dwell", type=float, default=1.0)
+    ap.add_argument("--dwell", type=float, default=2.0)
     args = ap.parse_args()
     os.environ["YT_COURSE"] = args.course
 
@@ -68,15 +68,10 @@ def main():
                 cmd.append("--submit")
             results[stage] = run(cmd, "作业-AI")
         elif stage == "homework":
-            upload_cmd = [PYTHON, "-X", "utf8", "-u", "homework_upload.py", "--attach"]
+            upload_cmd = [PYTHON, "-X", "utf8", "-u", "homework_upload.py", "--attach", "--fallback-ai"]
             if args.submit:
                 upload_cmd.append("--submit")
-            results[stage] = run(upload_cmd, "作业-截图")
-            if results[stage] == 0:
-                ai_cmd = [PYTHON, "-X", "utf8", "-u", "homework_ai.py"]
-                if args.submit:
-                    ai_cmd.append("--submit")
-                results[stage] = run(ai_cmd, "作业-AI")
+            results[stage] = run(upload_cmd, "作业（截图→AI）")
         if results.get(stage, 0) != 0:
             log(f"阶段失败，停止后续阶段：{stage}")
             break

@@ -9,6 +9,8 @@
 匹配关系按作业标题关键词对应到“整理版/截图”里的对照图。
 """
 import argparse
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -97,6 +99,7 @@ def main():
     ap.add_argument("--submit", action="store_true", help="上传后点击提交（谨慎）")
     ap.add_argument("--submit-only", action="store_true", help="只提交已上传附件的匹配作业")
     ap.add_argument("--only", default="", help="只处理指定作业 ID，逗号分隔")
+    ap.add_argument("--fallback-ai", action="store_true", help="截图未匹配的作业自动转 AI（仅 --submit 时生效）")
     args = ap.parse_args()
     if not (args.dry_run or args.attach or args.submit_only):
         ap.error("请指定 --dry-run、--attach 或 --submit-only")
@@ -111,8 +114,11 @@ def main():
         )
         page = context.pages[0] if context.pages else context.new_page()
         classroom_id, items = get_homework_items(page)
+        SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
+        print(f"截图目录：{SCREENSHOT_DIR}")
         print(f"classroom_id={classroom_id}，作业 {len(items)} 个\n")
         matched = []
+        unmatched = []
         for item in items:
             if not item["id"]:
                 continue
@@ -123,6 +129,8 @@ def main():
             print(f"[{status}] {item['id']} {item['title']}  ->  {shot.name if shot else '无匹配'}")
             if shot:
                 matched.append((item, shot, note))
+            else:
+                unmatched.append(item)
 
         if args.dry_run:
             print(f"\n匹配 {len(matched)} 个，未匹配 {len(items) - len(matched)} 个（未匹配的可用 AI 作业或手动截图）")
@@ -189,6 +197,19 @@ def main():
             except Exception as exc:
                 print(f"  上传失败：{exc}")
         context.close()
+
+    if args.fallback_ai:
+        if not args.submit:
+            print("\n未加 --submit，--fallback-ai 不执行；截图上传完成。")
+        elif unmatched:
+            ids = [x["id"] for x in unmatched if x.get("id")]
+            print(f"\n截图未匹配 {len(ids)} 个，转 AI 补答：{','.join(ids)}")
+            ai_cmd = [sys.executable, "-X", "utf8", "-u", "homework_ai.py", "--only", ",".join(ids), "--submit"]
+            rc = subprocess.run(ai_cmd, cwd=str(BASE_DIR)).returncode
+            if rc != 0:
+                raise SystemExit(rc)
+        else:
+            print("\n所有作业都匹配到截图，无需 AI 补答。")
 
 
 if __name__ == "__main__":

@@ -239,15 +239,16 @@ class Toolbox(tk.Tk):
 
     def _build_homework_tab(self):
         tab = ttk.Frame(self.notebook, padding=12)
-        self.notebook.add(tab, text="作业 / AI")
+        self.notebook.add(tab, text="作业")
 
-        box = ttk.LabelFrame(tab, text="截图匹配 / 上传 / 提交", padding=10, style="Section.TLabelframe")
+        box = ttk.LabelFrame(tab, text="作业（截图优先 → AI 补答）", padding=10, style="Section.TLabelframe")
         box.pack(fill="x")
         ttk.Label(
             box,
             text=(
-                "读取雨课堂作业列表，按作业标题匹配“整理版/截图”里的对照图。\n"
-                "建议顺序：预览匹配 → 上传附件（不提交）→ 检查无误后点“只提交已上传”。"
+                "读取雨课堂作业列表，按作业标题匹配 screenshots 里的截图。\n"
+                "截图匹配上的上传截图；未匹配的作业自动转 AI 作业补答。\n"
+                "建议顺序：预览匹配 → 上传附件（不提交）→ 检查无误后一键作业。"
             ),
             justify="left",
         ).pack(anchor="w")
@@ -257,9 +258,10 @@ class Toolbox(tk.Tk):
         ttk.Button(btns, text="预览匹配", style="Ghost.TButton", command=lambda: self.run_homework_upload(["--dry-run"])).pack(side="left")
         ttk.Button(btns, text="上传附件（不提交）", style="Ghost.TButton", command=lambda: self.run_homework_upload(["--attach"])).pack(side="left", padx=8)
         ttk.Button(btns, text="只提交已上传", style="Accent.TButton", command=lambda: self.run_homework_upload(["--submit-only"])).pack(side="left")
-        ttk.Button(btns, text="上传并提交", style="Danger.TButton", command=self.confirm_submit_homework).pack(side="left", padx=8)
+        ttk.Button(btns, text="一键作业（截图→AI，提交）", style="Danger.TButton", command=self.confirm_auto_homework).pack(side="left", padx=8)
+        ttk.Button(btns, text="打开截图目录", style="Ghost.TButton", command=self.open_screenshot_dir).pack(side="left")
 
-        ai_box = ttk.LabelFrame(tab, text="AI 文本作业（课后作业）", padding=10, style="Section.TLabelframe")
+        ai_box = ttk.LabelFrame(tab, text="AI 补答（截图未匹配的作业）", padding=10, style="Section.TLabelframe")
         ai_box.pack(fill="x", pady=(0, 8))
         self.homework_ai_label = ttk.Label(
             ai_box,
@@ -269,8 +271,8 @@ class Toolbox(tk.Tk):
         self.homework_ai_label.pack(anchor="w")
         ai_row = ttk.Frame(ai_box)
         ai_row.pack(fill="x", pady=(8, 0))
-        ttk.Button(ai_row, text="生成答案（不提交）", style="Ghost.TButton", command=lambda: self.run_homework_ai([])).pack(side="left")
-        ttk.Button(ai_row, text="AI 作答并提交", style="Danger.TButton", command=self.confirm_ai_submit).pack(side="left", padx=8)
+        ttk.Button(ai_row, text="仅 AI 补答（不提交）", style="Ghost.TButton", command=lambda: self.run_homework_ai([])).pack(side="left")
+        ttk.Button(ai_row, text="仅 AI 补答（提交）", style="Danger.TButton", command=self.confirm_ai_submit).pack(side="left", padx=8)
         ttk.Button(ai_row, text="刷新配置", style="Ghost.TButton", command=lambda: self.homework_ai_label.configure(text="当前 AI：" + self.ai_model_summary())).pack(side="left")
 
         self.decrypt_var = tk.StringVar(value=self.decrypt_status())
@@ -309,6 +311,13 @@ class Toolbox(tk.Tk):
             return "字体解密：未配置（作业题目可能乱码；有授权实现可覆盖 decrypt_problem.py，见 docs/decrypt-extension.md）"
         return "字体解密：已配置（如题目仍乱码请检查实现）"
 
+    def confirm_auto_homework(self):
+        if messagebox.askyesno(
+            "确认提交",
+            "会先按截图匹配并上传；截图匹配不上的作业自动用 AI 补答并提交。\n提交后可能无法撤回，确定继续吗？",
+        ):
+            self.run_homework_upload(["--attach", "--submit", "--fallback-ai"])
+
     def confirm_submit_homework(self):
         if messagebox.askyesno(
             "确认提交",
@@ -322,6 +331,11 @@ class Toolbox(tk.Tk):
             "这会用 AI 生成答案并直接提交，提交后可能无法撤回。\n确定继续吗？",
         ):
             self.run_homework_ai(["--submit"])
+
+    def open_screenshot_dir(self):
+        folder = Path(self.cfg["yuketang_dir"]) / "screenshots"
+        folder.mkdir(parents=True, exist_ok=True)
+        open_path(folder)
 
     def run_homework_upload(self, extra_args):
         self._run_homework_script("homework_upload.py", extra_args)
@@ -393,8 +407,8 @@ class Toolbox(tk.Tk):
         flow_buttons = [
             ("一键全流程（含提交）", lambda: self.run_flow(["--submit"])),
             ("仅课件（提交）", lambda: self.run_flow(["--stage", "courseware", "--submit"])),
-            ("仅截图作业（提交）", lambda: self.run_flow(["--stage", "screenshot", "--submit"])),
-            ("仅 AI 作业（提交）", lambda: self.run_flow(["--stage", "ai", "--submit"])),
+            ("仅图文（提交）", lambda: self.run_flow(["--stage", "tuwen", "--submit"])),
+            ("仅作业（提交）", lambda: self.run_flow(["--stage", "homework", "--submit"])),
             ("仅讨论（提交）", lambda: self.run_flow(["--stage", "discussion", "--submit"])),
             ("停止", self.stop_flow),
         ]
